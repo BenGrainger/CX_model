@@ -1,0 +1,67 @@
+Circuit dynamics were implemented using leaky-integrate-and-fire (Stein, 1967) neuronal models,
+ with values for the membrane capacitance, resistance, resting potential, 
+ undershoot potential, and postsynaptic current (PSCs) time constants and magnitudes, 
+ chosen to reflect generic neuronal properties
+
+
+ We assumed all neurons were excitatory unless we had evidence otherwise.
+
+
+========================================================================
+Q&A / interrogation notes (model interpretation)
+========================================================================
+
+Why two copies of E-PG / P-EG / P-EN in Panel B (split by the dashed line)?
+- The dashed midline = the two halves of the PROTOCEREBRAL BRIDGE (left PB,
+  right PB). The figure is in PB-glomerulus coordinates (it's a model of "the
+  entire PB"), not EB coordinates.
+- The EB is a single ring (one bump), but the EB<->PB mapping is two-to-one:
+  one trip around the EB ring traverses a full azimuth map in the LEFT PB and
+  another in the RIGHT PB. So heading is represented TWICE in the PB.
+- Therefore one EB bump appears as TWO bumps in the PB (one per half). Not
+  redundant duplication -- it's the real anatomical double-representation.
+- It's functionally essential:
+    * the two copies are OFFSET (~1 glomerulus);
+    * during the rotating bar the two halves' bumps move in MIRROR/opposite
+      directions along the glomerulus axis;
+    * TURNING shows up as a left/right ASYMMETRY between the copies -- P-ENs
+      read that asymmetry to push the EB bump around (angular integration);
+    * Delta7 cells span the WHOLE PB across both halves -> global inhibition
+      ties the copies into one coherent bump.
+
+Why not show all E-PGs sorted by heading so you get one bump?
+- The model's native coordinate is the PB; activity rows then line up with the
+  connectivity-matrix rows. Re-sorting into heading order breaks that alignment.
+- Collapsing to one bump HIDES the mechanism (the offset, the mirror motion,
+  the left/right turning asymmetry).
+- Sorting requires committing to the PB-glomerulus -> EB-wedge map, which is
+  itself one of the modelled things; raw PB order keeps the figure interpretation-
+  free.
+- They DO give the collapsed single-heading view separately: the E-PG centroid
+  readout (= what PBModulusMean computes over the 8 E-PG columns) -> Panel C.
+- So it's a presentation choice. A heading-sorted single-bump E-PG plot is
+  cleaner for "is there a bump?" but worse for "why does the bump move?".
+  (We can make that sorted view ourselves as a sanity panel if wanted.)
+
+How was E-PG vs P-EG decided?
+- NOT decided by Kakaria & de Bivort -- inherited from published single-neuron
+  catalogs, principally Wolff, Iyer & Rubin (2015) (GAL4 + single-cell labeling).
+- The name = the neuropils the neuron links; the distinction is POLARITY (which
+  neuropil holds the dendrite/input):
+    E-PG = EB-PB-Gall : input in EB, output to PB + Gall   (EB -> PB)
+    P-EG = PB-EB-Gall : input in PB, output to EB + Gall   (PB -> EB)
+    P-EN = PB-EB-Noduli: input in PB, output to EB + Noduli
+  E-PG and P-EG touch the SAME three neuropils but run in opposite directions.
+- This directionality is baked into our matrix: E-PG -> P-EN/P-EG/Delta7, and
+  P-EN/P-EG -> E-PG (the EB->PB->EB recurrent loop). Merging E-PG/P-EG would
+  lose that loop.
+
+Do you need molecular markers to know direction (without EM/synaptic data)?
+- At light-microscopy resolution, two cues:
+    1. morphology -- smooth/tapering dendrites vs varicose/blebby axon terminals;
+    2. polarity reporters -- presynaptic (synaptotagmin-GFP) vs dendritic
+       (DenMark) markers make input/output explicit (the LM gold standard).
+- Morphology suggests direction; markers confirm it. True SYNAPTIC direction
+  only comes from EM/connectomics -- which later showed E-PGs are actually
+  MIXED-polarity (pre + post in the same neuropil), a nuance the LM "EB-in,
+  PB-out" assignment glossed over. Good enough for the model, not the whole story.

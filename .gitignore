@@ -1,0 +1,14 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.ipynb_checkpoints/
+
+# Large precomputed data — NOT needed to run the model (regenerate if you want it)
+original matlab/PBbumpHistogram.mat
+
+# Editor / tool config
+.vscode/
+.claude/
+.DS_Store
