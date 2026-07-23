@@ -143,6 +143,34 @@ Added a `crossing="mirror"|"symmetric"` switch to `build_two_pop`. **Mirror** (d
 / Δ7 right-side blocks are anti-diagonal (mirror) vs diagonal (symmetric). Toggle via `--symmetric`;
 default unchanged.
 
+**20. cE-PG vs cP-EG crossing relay** — `ring_twopop.py --symmetric --cepg --full` → `figures/020_ring_7wedge_twopop_cepg.png`
+Added a `relay="cpeg"|"cepg"` switch to `build_two_pop` (+ `--cepg`). Default **cP-EG**: the crossing
+writes the *contralateral EB* (`E-PG_L → cP-EG_L → E-PG_R`) → double **EB** copy. **cE-PG**: the crossing
+is an E-PG-type neuron that writes the *contralateral PB* (`E-PG_L → cE-PG_L → P-EG_R`) → the fly-style
+double **PB** representation (one EB wedge → both PB halves, cf. `reduced_8wedge`). **Finding:** in this
+reduced holding circuit the two are *functionally equivalent* — a one-sided cue (`--cue-l 2 --cue-r -1`)
+still lights the contralateral EB in both cases, because cE-PG's `P-EG_R` then drives `E-PG_R` via the
+ipsi `P-EG→E-PG` return (`EB_L→PB_R→EB_R`). So the choice is about **biological accuracy / which neuron
+the schematic should draw**, not steady-state dynamics. Figure block relabels cP-EG→cE-PG when `--cepg`.
+
+**21. Interlaced (offset) crossing → rotation** — `ring_twopop.py --symmetric --cepg --interlace 1 --full` → `figures/021_ring_7wedge_twopop_cepg_interlace1.png`
+Added `--interlace k` (`interlace=` in `build_two_pop`): shifts the contralateral target by k columns
+(`cm(w)+k`), i.e. the fly's ~1-glomerulus interleaving of the two PB copies. **Result: it converts the
+holding circuit into a ROTATING one** — a single coherent bump travels continuously around the ring
+(clear diagonal streaks in the E-PG / cE-PG rasters); the epoch-averaged readout looks "uniform ~36 Hz"
+because it's time-averaging a moving bump. So the offset isn't cosmetic — fed into the recurrence it acts
+as a built-in **rotation drive** (what P-EN does in the fly), which is why the fly pairs the offset
+double-representation with a P-EN population. `interlace=0` (default) = the holding behaviour of exp 19-20.
+
+**22. Add cP-EG anchor to the interlaced cE-PG — does NOT stop rotation** — `ring_twopop.py --symmetric --cepg --add-cpeg --interlace 1 --full` → `figures/022_ring_7wedge_twopop_both_interlace1.png`
+Added `relay="both"` (`--add-cpeg` with `--cepg`): the crossing relay does BOTH the interlaced cE-PG
+(EB→contra PB, offset k) AND the non-offset cP-EG (EB→contra EB, anchor). **Result: the bump still
+rotates** (diagonal streaks persist). The cP-EG couples EB_L↔EB_R at the *same* wedge, so it's satisfied
+while both rings rotate *in sync* — it keeps L/R coherent but doesn't oppose the drift *within* a ring.
+It also pushes E/I to ~0.93 (hotter). **Takeaway:** rotation is driven by the offset feeding the
+recurrent loop; a plain coupling can't cancel it. To HOLD you need equal-and-opposite offsets
+(L→R = +k, R→L = −k) that cancel with no turn signal — i.e. a **P-EN-style** mechanism, not cP-EG.
+
 ## Where it stands / next
 Phase 1: the reflection can't be removed by any symmetric mechanism (doubling within one ring).
 Phase 2: splitting into two populations (ipsi ring + contra crossing) puts the two copies in

@@ -59,7 +59,7 @@ W_D7_D7 = -15.9
 W_D7_PEG = -20.2
 
 
-def layout(cols):
+def layout(cols, relay="cpeg"):
     N = cols
     # Δ7 is a single heading-indexed pool of N cells (one per heading) — no L/R split.
     L = dict(pegL=lambda w: w, pegR=lambda w: N + w,
@@ -68,13 +68,15 @@ def layout(cols):
              cpegL=lambda w: 5 * N + w, cpegR=lambda w: 6 * N + w,
              mir=lambda w: N - 1 - w, N=N, total=7 * N,
              epg_idx=list(range(2 * N, 4 * N)))
+    xlab = {"cepg": "cE-PG", "both": "cE-PG+cP-EG"}.get(relay, "cP-EG")
     L["blocks"] = [("P-EG", 0, 2 * N, N), ("E-PG", 2 * N, 4 * N, 3 * N),
-                   ("Δ7", 4 * N, 5 * N, None), ("cP-EG", 5 * N, 7 * N, 6 * N)]
+                   ("Δ7", 4 * N, 5 * N, None), (xlab, 5 * N, 7 * N, 6 * N)]
+    L["relay"] = relay
     return L
 
 
 def build_two_pop(cols=7, cross=True, d7_mode="structured", hole=1, w_inh_struct=20.0,
-                  crossing="mirror"):
+                  crossing="mirror", relay="cpeg", interlace=0):
     """Two ipsilateral rings (population 1) + optional contralateral crossing (population 2),
     with a single heading-indexed Δ7 pool of N cells.
 
@@ -127,13 +129,21 @@ def build_two_pop(cols=7, cross=True, d7_mode="structured", hole=1, w_inh_struct
                 if a != b:
                     C[d7(a), d7(b)] = W_D7_D7
 
-    # ── population 2: contralateral crossing (reads PB one side, writes opposite EB at mir) ──
+    # ── population 2: contralateral crossing relay (reads the EB one side) ──
+    #   relay="cpeg" (default): cP-EG — writes the opposite EB   (EB_L -> EB_R): double EB copy
+    #   relay="cepg":           cE-PG — writes the opposite PB   (EB_L -> PB_R): double PB copy
+    #                                    (E-PG-type crossing; the fly-style double representation)
     if cross:
         for w in range(N):
-            C[epgL(w), cpegL(w)] = W_EPG_PEG        # L: read PB_L glom w
-            C[cpegL(w), epgR(cm(w))] = W_PEG_EPG    #    write EB_R (cm = mirror or symmetric)
-            C[epgR(w), cpegR(w)] = W_EPG_PEG        # R: read PB_R glom w
-            C[cpegR(w), epgL(cm(w))] = W_PEG_EPG    #    write EB_L
+            C[epgL(w), cpegL(w)] = W_EPG_PEG        # read EB_L glom w
+            C[epgR(w), cpegR(w)] = W_EPG_PEG        # read EB_R glom w
+            wt = (cm(w) + interlace) % N            # interlace: shift the cE-PG target k columns
+            if relay in ("cepg", "both"):           # cE-PG: EB -> contralateral PB (interlaced)
+                C[cpegL(w), pegR(wt)] = W_EPG_PEG
+                C[cpegR(w), pegL(wt)] = W_EPG_PEG
+            if relay in ("cpeg", "both"):           # cP-EG: EB -> contralateral EB (non-offset anchor)
+                C[cpegL(w), epgR(cm(w))] = W_PEG_EPG
+                C[cpegR(w), epgL(cm(w))] = W_PEG_EPG
     return C
 
 
@@ -194,9 +204,9 @@ def readout(r):
                    " ".join("%3.0f" % x for x in prof)))
 
 
-def make_figure(Con, r, out_png):
+def make_figure(Con, r, out_png, relay="cpeg"):
     N = r["cols"]; t = r["t"]; Nt = r["N"]; dt = r["dt"]
-    Lo = layout(N)
+    Lo = layout(N, relay)
     fig = plt.figure(figsize=(15, 9), constrained_layout=True)
     subL, subR = fig.subfigures(1, 2, width_ratios=[1.05, 1.3])
 
@@ -269,11 +279,12 @@ def run_protocol(Con, cols, events, time=4.0, dt=1e-4, rng_seed=0):
                 rate=rate, events=events)
 
 
-def make_full_figure(Con, r, out_png, epoch_labels=None):
+def make_full_figure(Con, r, out_png, epoch_labels=None, relay="cpeg"):
     """004-style whole-circuit figure: connectivity | cues | input spikes | E-PG raster (L/R)
-    | cP-EG raster (L/R) | rate heatmaps of every cell type."""
+    | cP-EG/cE-PG raster (L/R) | rate heatmaps of every cell type."""
     N = r["cols"]; t = r["t"]; Nt = r["N"]; dt = r["dt"]
-    Lo = layout(N)
+    xlab = {"cepg": "cE-PG", "both": "cE-PG+cP-EG"}.get(relay, "cP-EG")   # crossing block label
+    Lo = layout(N, relay)
     rate, onset, spikes, stim = r["rate"], r["onset"], r["spikes"], r["stim"]
 
     fig = plt.figure(figsize=(17, 11), constrained_layout=True)
@@ -338,15 +349,15 @@ def make_full_figure(Con, r, out_png, epoch_labels=None):
         ax.set_yticks([N / 2, N + N / 2]); ax.set_yticklabels(["L", "R"], fontsize=7)
         ax.set_ylabel(name, fontsize=8)
     raster(axE, 2 * N, 3 * N, "E-PG")
-    raster(axCp, 5 * N, 6 * N, "cP-EG")
+    raster(axCp, 5 * N, 6 * N, xlab)
 
     # heatmaps of every cell type (Δ7 is a single N-cell heading pool)
     groups = [("E-PG_L", 2 * N), ("E-PG_R", 3 * N), ("P-EG_L", 0), ("P-EG_R", N),
-              ("cP-EG_L", 5 * N), ("cP-EG_R", 6 * N), ("Δ7", 4 * N)]
+              (xlab + "_L", 5 * N), (xlab + "_R", 6 * N), ("Δ7", 4 * N)]
     Bimg = np.vstack([rate[lo:lo + N] for _, lo in groups])
     imB = axB.imshow(Bimg, aspect="auto", cmap=_MOLASPASS, vmin=0, vmax=147,
                      extent=[0, Nt * dt, len(groups) * N, 0], interpolation="nearest")
-    label_cols = {"E-PG_L", "E-PG_R", "cP-EG_L", "cP-EG_R"}   # show wedge numbers for these
+    label_cols = {"E-PG_L", "E-PG_R", xlab + "_L", xlab + "_R"}   # show wedge numbers for these
     yt, yl = [], []
     for i, (name, _) in enumerate(groups):
         if i:
@@ -386,6 +397,14 @@ def main():
                     help="use flat global Δ7 (comparison) instead of the default structured Δ7")
     ap.add_argument("--symmetric", action="store_true",
                     help="symmetric (identity, L_k↔R_(8-k)) crossing instead of the default mirror")
+    ap.add_argument("--cepg", action="store_true",
+                    help="crossing relay is cE-PG (EB->contralateral PB) instead of cP-EG "
+                         "(EB->contralateral EB): fly-style double representation in the PB")
+    ap.add_argument("--interlace", type=int, default=0,
+                    help="offset the cE-PG contralateral target by k columns (fly-style ~1-glom "
+                         "interleaving of the two copies)")
+    ap.add_argument("--add-cpeg", action="store_true",
+                    help="with --cepg: ALSO add the non-offset cP-EG crossing (anchor) -> relay='both'")
     ap.add_argument("--hole", type=int, default=1, help="structured-Δ7 spared neighbourhood radius")
     ap.add_argument("--w-inh", type=float, default=20.0, help="structured-Δ7 inhibition weight")
     ap.add_argument("--full", action="store_true",
@@ -400,8 +419,10 @@ def main():
     crossing = "symmetric" if args.symmetric else "mirror"
     cm = (lambda w: w) if args.symmetric else mir     # L<->R partner used to place the cues
     d7_mode = "global" if args.global_d7 else "structured"
+    relay = "both" if (args.cepg and args.add_cpeg) else ("cepg" if args.cepg else "cpeg")
     build_kw = dict(cross=not args.no_cross, d7_mode=d7_mode, hole=args.hole,
-                    w_inh_struct=args.w_inh, crossing=crossing)
+                    w_inh_struct=args.w_inh, crossing=crossing,
+                    relay=relay, interlace=args.interlace)
 
     if args.full:                                  # single cue -> dark -> double cue, full figure
         Con = build_two_pop(args.cols, **build_kw)
@@ -413,7 +434,7 @@ def main():
                      "headings %d,%d" % (da, db)]
         r = run_protocol(Con, args.cols, events, rng_seed=args.rng_seed)
         out = args.out or str(FIG_DIR / f"ring_{args.cols}wedge_twopop_singledouble.png")
-        make_full_figure(Con, r, out, epoch_labels=ev_labels)
+        make_full_figure(Con, r, out, epoch_labels=ev_labels, relay=build_kw["relay"])
         return
 
     if args.heading is not None:                   # coherent single-heading cue (partner via cm)
@@ -426,7 +447,7 @@ def main():
     r = run_cue(Con, args.cols, cue_l=cue_l, cue_r=cue_r, rng_seed=args.rng_seed)
     readout(r)
     out = args.out or str(FIG_DIR / f"ring_{args.cols}wedge_twopop.png")
-    make_figure(Con, r, out)
+    make_figure(Con, r, out, relay=build_kw["relay"])
 
 
 if __name__ == "__main__":
